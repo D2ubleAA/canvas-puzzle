@@ -5,19 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Canvas Puzzle Game</title>
     <style>
+        body {
+            margin: 0;
+            padding: 1rem;
+            background: #f6f7fa;
+            color: #17243b;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+        main { margin: 0 auto; max-width: 350px; }
+        h1 { font-size: 1.4rem; margin: 0 0 .75rem; }
+        #status { font-weight: 600; min-height: 3em; }
+        #instructions { font-size: .94rem; }
         #puzzle {
             display: block;
             box-sizing: border-box;
             max-width: 100%;
-            max-height: calc(100vh - 16px);
-            max-height: calc(100dvh - 16px);
+            max-height: calc(100dvh - 2rem);
             border: 1px solid black;
             touch-action: none;
         }
+        #puzzle:focus-visible { outline: 3px solid #1854b8; outline-offset: 3px; }
     </style>
 </head>
 <body>
-    <canvas id="puzzle"></canvas>
+    <main>
+        <h1>Canvas Puzzle</h1>
+        <canvas id="puzzle" tabindex="0" role="application" aria-label="Two by two tile puzzle"
+                aria-describedby="instructions status">Play with a browser that supports Canvas.</canvas>
+        <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p id="instructions">Drag a tile onto another to swap them. With the keyboard, use the
+            arrow keys to move, Enter or Space to pick up and place a tile, and Escape to cancel.
+            Put tiles 1 to 4 in order from left to right, top to bottom.</p>
+    </main>
     <script>
         const PUZZLE_DIFFICULTY = 2;
         const MAX_PUZZLE_SIZE = 350;
@@ -26,15 +45,23 @@
 
         const canvas = document.getElementById('puzzle');
         const stage = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
         const source = document.createElement('canvas');
         let level = 0;
         let pieceWidth, pieceHeight;
         let pieces = [];
         let drag = null;
+        let phase = 'loading';
+        let cursor = 0;
+        let selected = null;
+        let keyboard = false;
 
         function loadLevel(index) {
             level = index;
-            canvas.onpointerdown = null;
+            phase = 'loading';
+            selected = drag = null;
+            cursor = 0;
+            statusText.textContent = 'Loading puzzle…';
             const finished = level === PUZZLE_IMAGES.length;
             const image = new Image();
             image.onload = () => {
@@ -49,12 +76,15 @@
                 context.imageSmoothingQuality = 'high';
                 context.drawImage(image, 0, 0, source.width, source.height);
                 stage.drawImage(source, 0, 0);
-                createTitle(finished ? 'Solved! Play again' : 'Click to shuffle');
-                canvas.onpointerdown = event => {
-                    if (!event.isPrimary || event.button !== 0) return;
-                    if (finished) loadLevel(0);
-                    else shufflePuzzle();
-                };
+                phase = finished ? 'finished' : 'ready';
+                createTitle(finished ? 'Solved! Play again' : 'Shuffle tiles');
+                statusText.textContent = finished
+                    ? 'All levels solved! Click or press Enter to play again.'
+                    : 'Level ' + (level + 1) + ' of ' + PUZZLE_IMAGES.length + '. Click or press Enter to shuffle.';
+            };
+            image.onerror = () => {
+                phase = 'error';
+                statusText.textContent = 'Image unavailable. Click or press Enter to retry.';
             };
             image.src = finished ? FINISH_IMAGE : PUZZLE_IMAGES[level];
         }
@@ -83,8 +113,9 @@
                 swapPositions(pieces[i], pieces[Math.floor(Math.random() * (i + 1))]);
             }
             if (isSolved()) swapPositions(pieces[0], pieces[1]);
+            phase = 'playing';
             drawBoard();
-            canvas.onpointerdown = startDrag;
+            announce();
         }
 
         function swapPositions(a, b) {
@@ -104,6 +135,68 @@
                                 piece.xPos, piece.yPos, pieceWidth, pieceHeight);
                 stage.strokeRect(piece.xPos, piece.yPos, pieceWidth, pieceHeight);
             }
+            if (keyboard && phase === 'playing') {
+                if (selected) outline(selected, '#ffc83d', 4);
+                outline(currentTile(), '#50e8ff', 10);
+            }
+        }
+
+        function outline(piece, color, inset) {
+            stage.save();
+            for (const [width, stroke] of [[6, '#111'], [3, color]]) {
+                stage.lineWidth = width;
+                stage.strokeStyle = stroke;
+                stage.strokeRect(piece.xPos + inset, piece.yPos + inset,
+                    pieceWidth - inset * 2, pieceHeight - inset * 2);
+            }
+            stage.restore();
+        }
+
+        function currentTile() {
+            return pieceAt({
+                x: (cursor % PUZZLE_DIFFICULTY) * pieceWidth,
+                y: Math.floor(cursor / PUZZLE_DIFFICULTY) * pieceHeight
+            });
+        }
+
+        function announce(message = '') {
+            const position = 'Tile ' + (pieces.indexOf(currentTile()) + 1) + ' at position ' + (cursor + 1) + '.';
+            const selection = selected ? ' Holding tile ' + (pieces.indexOf(selected) + 1) + '.' : '';
+            statusText.textContent = 'Level ' + (level + 1) + '. ' + message +
+                (keyboard ? position + selection : 'Drag to swap tiles.');
+        }
+
+        function activate() {
+            if (phase === 'finished') loadLevel(0);
+            else if (phase === 'ready') shufflePuzzle();
+            else if (phase === 'error') loadLevel(level);
+        }
+
+        function handleKey(event) {
+            if (event.altKey || event.ctrlKey || event.metaKey || drag) return;
+            const action = event.key === 'Enter' || event.key === ' ';
+            if (!action && !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) return;
+            event.preventDefault();
+            if (action && event.repeat) return;
+            if (phase !== 'playing') {
+                if (action) {
+                    keyboard = true;
+                    activate();
+                }
+                return;
+            }
+            keyboard = true;
+            const size = PUZZLE_DIFFICULTY;
+            if (action) {
+                if (selected) return finishMove(selected, currentTile());
+                selected = currentTile();
+            } else if (event.key === 'Escape') selected = null;
+            else if (event.key === 'ArrowUp' && cursor >= size) cursor -= size;
+            else if (event.key === 'ArrowDown' && cursor + size < pieces.length) cursor += size;
+            else if (event.key === 'ArrowLeft' && cursor % size > 0) cursor--;
+            else if (event.key === 'ArrowRight' && cursor % size < size - 1) cursor++;
+            drawBoard();
+            announce(event.key === 'Escape' ? 'Selection cancelled. ' : '');
         }
 
         function pointerPosition(event) {
@@ -124,6 +217,8 @@
             if (drag || !event.isPrimary || event.button !== 0) return;
             const piece = pieceAt(pointerPosition(event));
             if (!piece) return;
+            selected = null;
+            announce();
             drag = { piece, pointerId: event.pointerId };
             canvas.setPointerCapture(event.pointerId);
             updatePuzzle(event);
@@ -150,16 +245,29 @@
 
         function pieceDropped(event) {
             if (drag?.pointerId !== event.pointerId) return;
-            const target = pieceAt(pointerPosition(event));
-            if (target && target !== drag.piece) swapPositions(drag.piece, target);
-            drag = null;
-            drawBoard();
-            if (isSolved()) {
-                canvas.onpointerdown = null;
-                setTimeout(() => loadLevel(level + 1), 500);
-            }
+            finishMove(drag.piece, pieceAt(pointerPosition(event)));
         }
 
+        function finishMove(piece, target) {
+            const changed = target && target !== piece;
+            if (changed) swapPositions(piece, target);
+            drag = null;
+            selected = null;
+            if (isSolved()) {
+                phase = 'solved';
+                statusText.textContent = 'Level ' + (level + 1) + ' solved!';
+                setTimeout(() => loadLevel(level + 1), 500);
+            } else announce(changed ? 'Tiles swapped. ' : 'Selection cancelled. ');
+            drawBoard();
+        }
+
+        canvas.onkeydown = handleKey;
+        canvas.onpointerdown = event => {
+            if (!event.isPrimary || event.button !== 0 || drag) return;
+            keyboard = false;
+            if (phase === 'playing') startDrag(event);
+            else activate();
+        };
         canvas.onpointermove = updatePuzzle;
         canvas.onpointerup = pieceDropped;
         canvas.onlostpointercapture = event => {
