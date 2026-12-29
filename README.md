@@ -2,6 +2,10 @@
 
 Drag, swap, and piece together three scrambled images. A browser puzzle powered by HTML Canvas and vanilla JavaScript, with all game logic in a single file.
 
+<p align="center">
+  <a href="https://d2ubleaa.github.io/canvas-puzzle/"><img src="./.github/play-now.svg" width="168" height="48" alt="Play Now"></a>
+</p>
+
 **Can you rebuild the number 1 in two swaps?**
 
 | Shuffled | One swap left | Solved |
@@ -10,7 +14,7 @@ Drag, swap, and piece together three scrambled images. A browser puzzle powered 
 
 ## Play
 
-Download the repository and open [`puzzle.html`](puzzle.html) in your browser. Keep the [`images/`](images/) folder beside it. No build step required.
+To play locally, download the repository and open [`puzzle.html`](puzzle.html) in your browser. Keep the [`images/`](images/) folder beside it. No build step required.
 
 Click the picture to shuffle its four tiles. Drag a tile over another and release when the target turns green. Solve the board to unlock the next image.
 
