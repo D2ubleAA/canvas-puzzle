@@ -16,10 +16,12 @@ Drag, swap, and piece together three scrambled images. A browser puzzle powered 
 
 To play locally, download the repository and open [`puzzle.html`](puzzle.html) in your browser. Keep the [`images/`](images/) folder beside it. No build step required.
 
-Click the picture to shuffle its four tiles. Drag a tile over another and release when the target turns green. Solve the board to unlock the next image.
+Click or tap the picture to shuffle its four tiles. Drag a tile over another and release when the target turns green. Solve all three puzzles, then select **Play again** on the final image to restart.
+
+The board fits within 350 × 350 pixels and shrinks to fit smaller screens. Each image is scaled once when it loads. The original JPEGs stay unchanged.
 
 ## How a swap works
 
-Each tile keeps two pairs of coordinates. `sx` and `sy` point to a crop of the original image. `xPos` and `yPos` tell Canvas where to draw it.
+Each tile keeps two pairs of coordinates. `sx` and `sy` point to a crop of the scaled image. `xPos` and `yPos` tell Canvas where to draw it.
 
-When you release the mouse, [`pieceDropped()`](puzzle.html#L215-L229) swaps the two tiles’ display positions. The game [redraws the board](puzzle.html#L230-L246) with `drawImage()` and checks whether every tile is back at its source coordinates.
+When you release a tile over another, [`pieceDropped()`](puzzle.html#L151-L161) swaps their display positions. The game [redraws the board](puzzle.html#L99-L107) with `drawImage()` and checks whether every tile is back at its source coordinates.
